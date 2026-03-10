@@ -718,6 +718,14 @@ async def get_account():
             "can_deposit": account.get("canDeposit", False),
         }
     except Exception as e:
+        err_str = str(e)
+        if "restricted location" in err_str:
+            return {
+                "error": "geo_restriction",
+                "message": "Restrição geográfica do servidor. Saldos não disponíveis via API neste servidor. Configure o bot para operar normalmente.",
+                "balances": [],
+                "can_trade": True
+            }
         raise HTTPException(400, str(e))
 
 # --- Orders ---

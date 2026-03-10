@@ -78,6 +78,10 @@ export default function PortfolioScreen() {
         // Calculate total in USDT (approximate)
         const usdt = accountData.balances.find((b: Balance) => b.asset === 'USDT');
         setTotalUSDT(usdt?.total || 0);
+      } else if (accountData.error === 'geo_restriction') {
+        setHasKeys(settingsData?.has_keys || false);
+        // Show geo restriction message but don't show "no keys" warning
+        if (settingsData?.has_keys) setHasKeys(true);
       } else {
         setHasKeys(settingsData?.has_keys || false);
       }

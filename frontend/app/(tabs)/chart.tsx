@@ -4,12 +4,17 @@ import {
   ActivityIndicator, Platform, Dimensions
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONTS, SIZES, SPACING, RADIUS } from '../../constants/theme';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// Dynamic WebView import only for non-web
+let WebView: any = null;
+if (Platform.OS !== 'web') {
+  WebView = require('react-native-webview').WebView;
+}
 
 const SYMBOLS = ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT'];
 const INTERVALS = ['15m', '1h', '4h', '1d'];
@@ -17,7 +22,8 @@ const INTERVAL_LABELS: Record<string, string> = {
   '15m': '15min', '1h': '1H', '4h': '4H', '1d': '1D',
 };
 
-const CHART_HTML = `<!DOCTYPE html>
+function generateChartHTML(candles: any[] = [], ema20Series: any[] = [], ema50Series: any[] = []): string {
+  return `<!DOCTYPE html>
 <html><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -32,7 +38,10 @@ html, body { background: #0B0E11; width: 100%; height: 100%; overflow: hidden; }
 <div id="loading">⏳ Carregando gráfico...</div>
 <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 <script>
-var chart, candleSeries, ema20Series, ema50Series, initialized = false;
+var INITIAL_CANDLES = ${JSON.stringify(candles)};
+var INITIAL_EMA20 = ${JSON.stringify(ema20Series)};
+var INITIAL_EMA50 = ${JSON.stringify(ema50Series)};
+var chart, candleSeries, ema20S, ema50S, initialized = false;
 function init() {
   if (initialized) return;
   initialized = true;
@@ -55,39 +64,40 @@ function init() {
     upColor: '#0ECB81', downColor: '#F6465D', borderVisible: false,
     wickUpColor: '#0ECB81', wickDownColor: '#F6465D'
   });
-  ema20Series = chart.addLineSeries({
-    color: '#F0B90B', lineWidth: 1, title: 'EMA20',
-    priceLineVisible: false, lastValueVisible: false
-  });
-  ema50Series = chart.addLineSeries({
-    color: '#1890FF', lineWidth: 1, title: 'EMA50',
-    priceLineVisible: false, lastValueVisible: false
-  });
+  ema20S = chart.addLineSeries({ color: '#F0B90B', lineWidth: 1, title: 'EMA20', priceLineVisible: false, lastValueVisible: false });
+  ema50S = chart.addLineSeries({ color: '#1890FF', lineWidth: 1, title: 'EMA50', priceLineVisible: false, lastValueVisible: false });
   window.addEventListener('resize', function() {
     chart.applyOptions({ width: window.innerWidth, height: window.innerHeight });
   });
-  if (window.ReactNativeWebView) {
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ready' }));
+  if (INITIAL_CANDLES.length > 0) {
+    document.getElementById('loading').style.display = 'none';
+    candleSeries.setData(INITIAL_CANDLES);
+    if (INITIAL_EMA20.length > 0) ema20S.setData(INITIAL_EMA20);
+    if (INITIAL_EMA50.length > 0) ema50S.setData(INITIAL_EMA50);
+    chart.timeScale().fitContent();
   }
+  if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ready' }));
 }
 function handleData(data) {
   if (!initialized) init();
   if (data.type === 'candles' && data.candles && data.candles.length > 0) {
     document.getElementById('loading').style.display = 'none';
     candleSeries.setData(data.candles);
-    if (data.ema20_series && data.ema20_series.length > 0) ema20Series.setData(data.ema20_series);
-    if (data.ema50_series && data.ema50_series.length > 0) ema50Series.setData(data.ema50_series);
+    if (data.ema20_series && data.ema20_series.length > 0) ema20S.setData(data.ema20_series);
+    if (data.ema50_series && data.ema50_series.length > 0) ema50S.setData(data.ema50_series);
     chart.timeScale().fitContent();
   }
 }
-function onMsg(e) {
-  try { handleData(JSON.parse(e.data)); } catch(err) {}
-}
+function onMsg(e) { try { handleData(JSON.parse(e.data)); } catch(err) {} }
 window.addEventListener('message', onMsg);
 document.addEventListener('message', onMsg);
 window.addEventListener('load', init);
 setTimeout(init, 100);
 </script></body></html>`;
+}
+
+// Static HTML for initial WebView load (mobile)
+const CHART_HTML_STATIC = generateChartHTML();
 
 interface IndicatorData {
   current_price?: number;
@@ -266,17 +276,39 @@ export default function ChartScreen() {
             <ActivityIndicator size="large" color={COLORS.primary} />
           </View>
         )}
-        <WebView
-          ref={webViewRef}
-          source={{ html: CHART_HTML }}
-          style={styles.webView}
-          onMessage={onWebViewMessage}
-          javaScriptEnabled
-          domStorageEnabled
-          scrollEnabled={false}
-          originWhitelist={['*']}
-          onError={(e) => console.error('WebView error:', e.nativeEvent)}
-        />
+        {Platform.OS === 'web' ? (
+          // Web: Use iframe with embedded candle data (no cross-origin postMessage)
+          <iframe
+            key={`${symbol}-${interval}-${loading ? 'loading' : (indicators?.candles?.length || 0)}`}
+            srcDoc={generateChartHTML(
+              indicators?.candles || [],
+              indicators?.ema20_series || [],
+              indicators?.ema50_series || []
+            )}
+            style={{
+              border: 'none',
+              width: '100%',
+              height: '100%',
+              backgroundColor: COLORS.background,
+            } as any}
+            sandbox="allow-scripts allow-same-origin"
+          />
+        ) : (
+          // Mobile: Use WebView with postMessage
+          WebView && (
+            <WebView
+              ref={webViewRef}
+              source={{ html: CHART_HTML_STATIC }}
+              style={styles.webView}
+              onMessage={onWebViewMessage}
+              javaScriptEnabled
+              domStorageEnabled
+              scrollEnabled={false}
+              originWhitelist={['*']}
+              onError={(e: any) => console.error('WebView error:', e.nativeEvent)}
+            />
+          )
+        )}
       </View>
 
       {/* AI Signal Strip */}
