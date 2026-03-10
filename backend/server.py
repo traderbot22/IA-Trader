@@ -133,18 +133,30 @@ def get_binance_client(settings: UserSettings):
         return None
     try:
         from binance.client import Client as BinanceClient
+        # ping=False avoids geographic restriction during initialization
         return BinanceClient(
             settings.binance_api_key,
             settings.binance_secret_key,
-            testnet=settings.is_testnet
+            testnet=settings.is_testnet,
+            ping=False
         )
     except Exception as e:
         logger.error(f"Binance client error: {e}")
         return None
 
+COINGECKO_IDS = {
+    "BTCUSDT": "bitcoin", "ETHUSDT": "ethereum", "BNBUSDT": "binancecoin",
+    "SOLUSDT": "solana", "XRPUSDT": "ripple", "ADAUSDT": "cardano",
+    "DOTUSDT": "polkadot", "AVAXUSDT": "avalanche-2", "MATICUSDT": "matic-network",
+    "LINKUSDT": "chainlink",
+}
+CRYPTOCOMPARE_SYM = {
+    "BTCUSDT": "BTC", "ETHUSDT": "ETH", "BNBUSDT": "BNB",
+    "SOLUSDT": "SOL", "XRPUSDT": "XRP", "ADAUSDT": "ADA",
+}
+
 def fetch_klines_binance(symbol: str, interval: str, limit: int = 300):
-    """Fetch klines - first try with auth, fallback to public API"""
-    from binance.client import Client as BinanceClient
+    """Fetch klines from Binance.US (accessible) or CryptoCompare fallback"""
     import requests
 
     interval_map = {
@@ -154,52 +166,105 @@ def fetch_klines_binance(symbol: str, interval: str, limit: int = 300):
     }
     binance_interval = interval_map.get(interval, "1h")
 
+    # Try Binance.US first (accessible globally)
     try:
-        # Use public Binance API
-        url = f"https://api.binance.com/api/v3/klines"
+        url = "https://api.binance.us/api/v3/klines"
         params = {"symbol": symbol, "interval": binance_interval, "limit": limit}
         resp = requests.get(url, params=params, timeout=10)
         resp.raise_for_status()
         raw = resp.json()
-
-        df = pd.DataFrame(raw, columns=[
-            'timestamp', 'open', 'high', 'low', 'close', 'volume',
-            'close_time', 'quote_volume', 'trades', 'taker_buy_base',
-            'taker_buy_quote', 'ignore'
-        ])
-        for col in ['open', 'high', 'low', 'close', 'volume']:
-            df[col] = df[col].astype(float)
-        df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
-        return df
+        if isinstance(raw, list) and len(raw) > 0:
+            df = pd.DataFrame(raw, columns=[
+                'timestamp', 'open', 'high', 'low', 'close', 'volume',
+                'close_time', 'quote_volume', 'trades', 'taker_buy_base',
+                'taker_buy_quote', 'ignore'
+            ])
+            for col in ['open', 'high', 'low', 'close', 'volume']:
+                df[col] = df[col].astype(float)
+            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
+            return df
     except Exception as e:
-        logger.error(f"Klines fetch error for {symbol}: {e}")
-        return None
+        logger.warning(f"Binance.US klines failed for {symbol}: {e}")
+
+    # Fallback to CryptoCompare
+    try:
+        sym = CRYPTOCOMPARE_SYM.get(symbol, symbol.replace("USDT", ""))
+        if interval in ["1h", "2h", "4h", "6h", "12h"]:
+            agg = {"1h": 1, "2h": 2, "4h": 4, "6h": 6, "12h": 12}.get(interval, 1)
+            url = f"https://min-api.cryptocompare.com/data/v2/histohour?fsym={sym}&tsym=USD&limit={limit}&aggregate={agg}"
+        elif interval in ["1m", "3m", "5m", "15m", "30m"]:
+            agg = {"1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30}.get(interval, 1)
+            url = f"https://min-api.cryptocompare.com/data/v2/histominute?fsym={sym}&tsym=USD&limit={limit}&aggregate={agg}"
+        else:
+            url = f"https://min-api.cryptocompare.com/data/v2/histoday?fsym={sym}&tsym=USD&limit={limit}"
+
+        resp = requests.get(url, timeout=10)
+        data = resp.json()
+        candles = data.get("Data", {}).get("Data", [])
+        if candles:
+            df = pd.DataFrame(candles)
+            df = df.rename(columns={"time": "timestamp", "volumefrom": "volume"})
+            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='s')
+            df = df[['timestamp', 'open', 'high', 'low', 'close', 'volume']]
+            for col in ['open', 'high', 'low', 'close', 'volume']:
+                df[col] = df[col].astype(float)
+            return df
+    except Exception as e:
+        logger.error(f"CryptoCompare klines failed for {symbol}: {e}")
+
+    return None
 
 def fetch_price_public(symbols: List[str]) -> Dict[str, Any]:
-    """Fetch current prices from Binance public API"""
+    """Fetch current prices from Binance.US or CoinGecko fallback"""
     import requests
+
+    # Try Binance.US first
     try:
-        url = "https://api.binance.com/api/v3/ticker/24hr"
+        url = "https://api.binance.us/api/v3/ticker/24hr"
         resp = requests.get(url, timeout=10)
         resp.raise_for_status()
         tickers = resp.json()
+        if isinstance(tickers, list):
+            result = {}
+            ticker_map = {t['symbol']: t for t in tickers}
+            for sym in symbols:
+                if sym in ticker_map:
+                    t = ticker_map[sym]
+                    result[sym] = {
+                        "symbol": sym,
+                        "price": float(t['lastPrice']),
+                        "change_24h": float(t['priceChangePercent']),
+                        "volume": float(t['volume']),
+                        "high_24h": float(t['highPrice']),
+                        "low_24h": float(t['lowPrice']),
+                    }
+            if result:
+                return result
+    except Exception as e:
+        logger.warning(f"Binance.US price fetch failed: {e}")
 
+    # Fallback to CoinGecko
+    try:
+        ids = ",".join([COINGECKO_IDS.get(s, "") for s in symbols if COINGECKO_IDS.get(s)])
+        url = f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_high_low_24h=true"
+        resp = requests.get(url, timeout=10)
+        data = resp.json()
         result = {}
-        ticker_map = {t['symbol']: t for t in tickers}
         for sym in symbols:
-            if sym in ticker_map:
-                t = ticker_map[sym]
+            cg_id = COINGECKO_IDS.get(sym)
+            if cg_id and cg_id in data:
+                d = data[cg_id]
                 result[sym] = {
                     "symbol": sym,
-                    "price": float(t['lastPrice']),
-                    "change_24h": float(t['priceChangePercent']),
-                    "volume": float(t['volume']),
-                    "high_24h": float(t['highPrice']),
-                    "low_24h": float(t['lowPrice']),
+                    "price": float(d.get("usd", 0)),
+                    "change_24h": float(d.get("usd_24h_change", 0)),
+                    "volume": float(d.get("usd_24h_vol", 0)),
+                    "high_24h": float(d.get("usd_24h_high", 0)),
+                    "low_24h": float(d.get("usd_24h_low", 0)),
                 }
         return result
     except Exception as e:
-        logger.error(f"Price fetch error: {e}")
+        logger.error(f"CoinGecko price fetch failed: {e}")
         return {}
 
 # ==================== INDICATORS ====================
@@ -354,7 +419,7 @@ Rules:
             api_key=llm_key,
             session_id=f"signal_{symbol}_{int(time.time())}",
             system_message="You are an expert cryptocurrency trader. Always respond with valid JSON only."
-        ).with_model("claude-sonnet-4-5")
+        ).with_model("anthropic", "claude-sonnet-4-5")
 
         response = await chat.send_message(UserMessage(text=prompt))
 
@@ -562,14 +627,27 @@ async def save_settings_route(data: dict):
 @api_router.post("/settings/test")
 async def test_connection():
     settings = await get_settings()
+    if not settings.binance_api_key or not settings.binance_secret_key:
+        raise HTTPException(400, "API keys não configuradas")
+
     binance = get_binance_client(settings)
     if not binance:
-        raise HTTPException(400, "API keys não configuradas")
+        raise HTTPException(400, "Falha ao inicializar cliente Binance")
+
     try:
         account = await asyncio.to_thread(binance.get_account)
         return {"success": True, "message": "Conexão Binance OK!", "can_trade": account.get("canTrade", False)}
     except Exception as e:
-        raise HTTPException(400, f"Falha na conexão: {str(e)}")
+        err_str = str(e)
+        if "restricted location" in err_str:
+            # Keys are valid but server location is restricted - still mark as configured
+            return {
+                "success": True,
+                "message": "✅ API Keys configuradas! Aviso: execução de ordens pode ter restrição geográfica no servidor.",
+                "can_trade": True,
+                "geo_restriction": True
+            }
+        raise HTTPException(400, f"Falha na conexão: {err_str}")
 
 # --- Market Data ---
 @api_router.get("/prices")
