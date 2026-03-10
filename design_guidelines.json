@@ -1,0 +1,186 @@
+{
+  "identity": {
+    "persona": "E1: The Anti-AI Designer",
+    "mission": "Create a high-precision, dark-mode crypto trading interface that rivals Binance in functionality but exceeds it in clarity and aesthetic tension. No generic 'app' looks.",
+    "principles": [
+      "Data Density with Breathing Room: Use 2-3x padding inside containers, but keep containers tight.",
+      "The 'Glint' Strategy: Use 1px borders with low opacity (rgba(255,255,255,0.1)) to define surfaces instead of heavy shadows.",
+      "Monospace for Money: All financial data (prices, P&L, balance) MUST use Monospace fonts.",
+      "Color is Action: Use color ONLY for buy/sell/active states. Everything else is grayscale.",
+      "Thumb-First: All interactive elements must be at least 44px height."
+    ]
+  },
+  "tech_stack": {
+    "framework": "Expo SDK 54 (React Native 0.81.5)",
+    "navigation": "expo-router",
+    "styling": "StyleSheet.create (NO Tailwind, NO CSS)",
+    "icons": "@expo/vector-icons",
+    "charts": "react-native-webview (rendering TradingView Lightweight Charts) or react-native-wagmi-charts for sparklines",
+    "animations": "react-native-reanimated",
+    "blur": "expo-blur",
+    "haptics": "expo-haptics"
+  },
+  "colors": {
+    "background": "#0B0E11",
+    "surface": "#1E2329",
+    "surfaceHighlight": "#2B3139",
+    "primary": "#FCD535",
+    "primaryText": "#212833",
+    "secondary": "#474D57",
+    "success": "#0ECB81",
+    "danger": "#F6465D",
+    "textPrimary": "#EAECEF",
+    "textSecondary": "#848E9C",
+    "textTertiary": "#5E6673",
+    "border": "#2B3139",
+    "overlay": "rgba(11, 14, 17, 0.8)",
+    "inputBackground": "#2B3139"
+  },
+  "typography": {
+    "fontFamily": {
+      "display": "System",
+      "body": "System",
+      "mono": "Platform.select({ ios: 'Menlo', android: 'monospace' })"
+    },
+    "sizes": {
+      "xs": 10,
+      "sm": 12,
+      "md": 14,
+      "lg": 16,
+      "xl": 20,
+      "xxl": 24,
+      "xxxl": 32
+    },
+    "weights": {
+      "regular": "400",
+      "medium": "500",
+      "semibold": "600",
+      "bold": "700"
+    }
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "xxl": 32,
+    "xxxl": 48
+  },
+  "components": {
+    "Card": {
+      "style": {
+        "backgroundColor": "#1E2329",
+        "borderRadius": 12,
+        "padding": 16,
+        "borderWidth": 1,
+        "borderColor": "#2B3139",
+        "marginBottom": 12
+      }
+    },
+    "Button": {
+      "primary": {
+        "backgroundColor": "#FCD535",
+        "borderRadius": 4,
+        "height": 44,
+        "justifyContent": "center",
+        "alignItems": "center"
+      },
+      "secondary": {
+        "backgroundColor": "#2B3139",
+        "borderRadius": 4,
+        "height": 44,
+        "justifyContent": "center",
+        "alignItems": "center"
+      },
+      "danger": {
+        "backgroundColor": "#F6465D",
+        "borderRadius": 4,
+        "height": 44,
+        "justifyContent": "center",
+        "alignItems": "center"
+      }
+    },
+    "Input": {
+      "style": {
+        "backgroundColor": "#2B3139",
+        "borderRadius": 4,
+        "height": 44,
+        "paddingHorizontal": 12,
+        "color": "#EAECEF",
+        "fontSize": 14,
+        "borderWidth": 1,
+        "borderColor": "transparent"
+      },
+      "focused": {
+        "borderColor": "#FCD535"
+      }
+    }
+  },
+  "layout_patterns": {
+    "BentoGrid": {
+      "container": {
+        "flexDirection": "row",
+        "flexWrap": "wrap",
+        "justifyContent": "space-between",
+        "gap": 12
+      },
+      "item": {
+        "width": "48%",
+        "backgroundColor": "#1E2329",
+        "borderRadius": 12,
+        "padding": 16,
+        "marginBottom": 12
+      },
+      "itemFull": {
+        "width": "100%",
+        "backgroundColor": "#1E2329",
+        "borderRadius": 12,
+        "padding": 16,
+        "marginBottom": 12
+      }
+    },
+    "Screen": {
+      "style": {
+        "flex": 1,
+        "backgroundColor": "#0B0E11",
+        "paddingHorizontal": 16,
+        "paddingTop": "Platform.OS === 'android' ? StatusBar.currentHeight + 16 : 16"
+      }
+    }
+  },
+  "assets": {
+    "images": {
+      "background_abstract_1": "https://images.unsplash.com/photo-1709334197341-122c6fd5ae1d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMGRhcmslMjBkaWdpdGFsJTIwdGVjaG5vbG9neSUyMGJsb2NrY2hhaW4lMjBuZXR3b3JrJTIwYWVzdGhldGljJTIwYmxhY2slMjBhbmQlMjBnb2xkfGVufDB8fHx8MTc3MzE4MzEwN3ww&ixlib=rb-4.1.0&q=85",
+      "background_abstract_2": "https://images.unsplash.com/photo-1683347111036-a93bfba8b227?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2ODl8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGRhcmslMjBkaWdpdGFsJTIwdGVjaG5vbG9neSUyMGJsb2NrY2hhaW4lMjBuZXR3b3JrJTIwYWVzdGhldGljJTIwYmxhY2slMjBhbmQlMjBnb2xkfGVufDB8fHx8MTc3MzE4MzEwN3ww&ixlib=rb-4.1.0&q=85"
+    }
+  },
+  "instructions_to_main_agent": [
+    "DO NOT use Tailwind CSS classes. This is a React Native project.",
+    "Use 'StyleSheet.create' for all styling.",
+    "Use 'Platform.select' for platform-specific adjustments (especially font families and shadows).",
+    "Implement 'react-native-webview' for the main TradingView candlestick chart to support complex indicators.",
+    "Use 'SafeAreaView' or 'react-native-safe-area-context' to handle notches on iOS/Android.",
+    "Use 'expo-haptics' for button presses to give a 'tactile' trading feel.",
+    "Ensure all text contrasting ratios meet accessibility standards (Light Text on Dark Background).",
+    "Add 'testID' props to all TouchableOpacity/Pressable components for testing.",
+    "Use 'ScrollView' or 'FlatList' for all scrollable content. Avoid simple 'View' for lists.",
+    "For the Chart, load a local HTML string into WebView that initializes TradingView Lightweight Charts."
+  ],
+  "accessibility": {
+    "guidelines": [
+      "All text must meet AA contrast ratios (4.5:1).",
+      "Interactive elements must have a minimum hit slop of 10px if smaller than 44px.",
+      "Use 'accessibilityLabel' for icon-only buttons.",
+      "Support Dynamic Type scaling where possible (avoid fixed heights on text containers)."
+    ]
+  },
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "You tend to converge toward generic, 'on distribution' outputs. In mobile design, this creates what users call the 'Template App' aesthetic. Avoid this.",
+    "Create depth through layered design elements (Cards on Backgrounds).",
+    "Use 2-3x more internal padding than feels comfortable. Cramped designs look cheap.",
+    "Every interaction needs feedback - opacity change on press, haptic feedback.",
+    "Never use 'transparent' backgrounds for overlays without a blur or dimming view.",
+    "All interactive elements MUST include 'testID' attribute (e.g., testID='login-button')."
+  ]
+}
