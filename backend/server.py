@@ -890,6 +890,85 @@ async def get_signals(limit: int = 20):
 
 app.include_router(api_router)
 
+# ==================== IMAGE ANALYSIS ====================
+
+class ImageAnalysisRequest(BaseModel):
+    image_base64: str
+    content_type: str = "image/jpeg"
+
+@api_router.post("/analyze-image")
+async def analyze_chart_image(req: ImageAnalysisRequest):
+    """Analyze a trading chart image using Claude Vision AI"""
+    from emergentintegrations.llm.chat import LlmChat, UserMessage, FileContent
+
+    prompt = """You are a world-class technical analyst and professional forex/crypto trader with 20+ years of experience. Analyze this trading chart image in detail.
+
+Examine everything visible: candlesticks, price action, trend lines, indicators (RSI, MACD, Moving Averages, Bollinger Bands, etc.), volume, chart patterns, support/resistance levels.
+
+Respond ONLY with a valid JSON object (no markdown, no extra text):
+{"signal":"BUY","confidence":75,"trend":"BULLISH","trend_strength":"MODERATE","patterns":["Ascending Triangle","Golden Cross"],"support_levels":[44500,43000],"resistance_levels":[47000,49500],"analysis":"Detailed 3-4 sentence technical analysis of what you see in the chart.","entry_zone":"45200-45800","stop_loss":"43500","take_profit":"48000","risk_reward":"1:2.5","timeframe_detected":"4H","indicators_visible":{"rsi":"neutral at 52","macd":"bullish crossover","ma":"price above 50MA"},"key_observation":"Most important thing to note about this chart"}
+
+Rules:
+- signal: "BUY", "SELL", or "HOLD"
+- confidence: 0-100 integer
+- trend: "BULLISH", "BEARISH", or "SIDEWAYS"
+- trend_strength: "STRONG", "MODERATE", or "WEAK"
+- patterns: array of detected patterns (empty array if none)
+- support_levels: array of price levels (numbers only, empty if not visible)
+- resistance_levels: array of price levels (numbers only, empty if not visible)
+- If price levels are not visible in the chart, use empty arrays
+- Always provide analysis and key_observation even if chart is unclear"""
+
+    try:
+        llm_key = os.environ.get('LLM_API_KEY', '')
+        chat = LlmChat(
+            api_key=llm_key,
+            session_id=f"img_analysis_{int(time.time())}",
+            system_message="You are an expert technical analyst. Always respond with valid JSON only. Never include markdown formatting."
+        ).with_model("anthropic", "claude-sonnet-4-5")
+
+        file_content = FileContent(
+            content_type=req.content_type,
+            file_content_base64=req.image_base64
+        )
+
+        response = await chat.send_message(UserMessage(
+            text=prompt,
+            file_contents=[file_content]
+        ))
+
+        # Clean and parse JSON
+        text = response.strip()
+        if '```json' in text:
+            text = text.split('```json')[1].split('```')[0].strip()
+        elif '```' in text:
+            text = text.split('```')[1].split('```')[0].strip()
+        start = text.find('{')
+        end = text.rfind('}') + 1
+        if start >= 0 and end > start:
+            text = text[start:end]
+
+        result = json.loads(text)
+        result['analyzed_at'] = datetime.now(timezone.utc).isoformat()
+
+        # Save analysis to DB
+        await db.image_analyses.insert_one({**result, "_id": str(ObjectId())})
+
+        return result
+
+    except json.JSONDecodeError as e:
+        logger.error(f"JSON parse error in image analysis: {e}")
+        raise HTTPException(500, "Erro ao interpretar resposta da IA")
+    except Exception as e:
+        logger.error(f"Image analysis error: {e}")
+        raise HTTPException(500, f"Erro na análise: {str(e)}")
+
+@api_router.get("/analyze-history")
+async def get_analysis_history(limit: int = 10):
+    """Get history of image analyses"""
+    analyses = await db.image_analyses.find({}, {"_id": 0}).sort("analyzed_at", -1).to_list(limit)
+    return {"analyses": analyses}
+
 @app.on_event("startup")
 async def startup():
     logger.info("TraderAI Backend started")

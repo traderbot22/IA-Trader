@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { COLORS, FONTS, SIZES, SPACING, RADIUS } from '../../constants/theme';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
@@ -44,6 +45,7 @@ function formatSymbol(sym: string): string {
 }
 
 export default function DashboardScreen() {
+  const router = useRouter();
   const [prices, setPrices] = useState<Record<string, PriceData>>({});
   const [lastSignal, setLastSignal] = useState<SignalData | null>(null);
   const [botStatus, setBotStatus] = useState<any>(null);
@@ -145,6 +147,25 @@ export default function DashboardScreen() {
             )}
           </View>
         </View>
+
+        {/* Visual Analysis Banner */}
+        <TouchableOpacity
+          testID="visual-analysis-banner"
+          onPress={() => router.push('/analyze')}
+          style={styles.analysisBanner}
+        >
+          <View style={styles.analysisBannerLeft}>
+            <Ionicons name="scan" size={28} color={COLORS.primary} />
+            <View>
+              <Text style={styles.analysisBannerTitle}>Análise Visual IA</Text>
+              <Text style={styles.analysisBannerSub}>Foto do gráfico → Sinal em segundos</Text>
+            </View>
+          </View>
+          <View style={styles.analysisBannerRight}>
+            <Text style={styles.analysisBannerBadge}>NOVO</Text>
+            <Ionicons name="chevron-forward" size={18} color={COLORS.primary} />
+          </View>
+        </TouchableOpacity>
 
         {/* AI Signal Card */}
         <View style={styles.signalCard} testID="signal-card">

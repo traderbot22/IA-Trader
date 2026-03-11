@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { COLORS, FONTS, SIZES, SPACING, RADIUS } from '../../constants/theme';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
@@ -125,6 +126,7 @@ interface SignalData {
 }
 
 export default function ChartScreen() {
+  const router = useRouter();
   const [symbol, setSymbol] = useState('BTCUSDT');
   const [interval, setInterval] = useState('1h');
   const [indicators, setIndicators] = useState<IndicatorData | null>(null);
@@ -217,9 +219,19 @@ export default function ChartScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Gráfico</Text>
-        {indicators?.current_price && (
-          <Text style={styles.currentPrice}>${indicators.current_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-        )}
+        <View style={styles.headerRight}>
+          {indicators?.current_price && (
+            <Text style={styles.currentPrice}>${indicators.current_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+          )}
+          <TouchableOpacity
+            testID="open-analyze-btn"
+            onPress={() => router.push('/analyze')}
+            style={styles.scanBtn}
+          >
+            <Ionicons name="scan-outline" size={20} color={COLORS.primaryText} />
+            <Text style={styles.scanBtnText}>Scan IA</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Symbol Selector */}
@@ -401,7 +413,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg, paddingTop: SPACING.sm, paddingBottom: SPACING.xs,
   },
   headerTitle: { color: COLORS.textPrimary, fontSize: SIZES.xl, fontWeight: '700' },
-  currentPrice: { color: COLORS.primary, fontSize: SIZES.lg, fontWeight: '700', fontFamily: FONTS.mono },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  currentPrice: { color: COLORS.primary, fontSize: SIZES.md, fontWeight: '700', fontFamily: FONTS.mono },
+  scanBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    backgroundColor: COLORS.primary, borderRadius: RADIUS.sm,
+    paddingHorizontal: 10, paddingVertical: 6,
+  },
+  scanBtnText: { color: COLORS.primaryText, fontSize: SIZES.xs, fontWeight: '700' },
 
   symbolScroll: { flexGrow: 0 },
   symbolContainer: { paddingHorizontal: SPACING.lg, gap: 8, paddingVertical: 4 },
