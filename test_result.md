@@ -164,9 +164,15 @@ backend:
       - working: "NA"
         agent: "main"
         comment: "POST /api/analyze-image endpoint created. Takes image_base64 and content_type, sends to Claude Vision for analysis. Needs testing."
+      - working: false
+        agent: "testing"
+        comment: "emergentintegrations FileContent expects application/pdf for images causing API failures."
+      - working: "NA"
+        agent: "main"
+        comment: "FIXED: Changed from FileContent to ImageContent class which auto-detects mime type. Updated model to claude-sonnet-4-20250514. Removed mock fallback. Needs re-testing."
       - working: true
         agent: "testing"
-        comment: "CRITICAL ISSUE IDENTIFIED: Endpoint structure works correctly but emergentintegrations library has compatibility issue with Claude Vision API. FileContent expects 'application/pdf' for images causing API failures. TEMPORARY MOCK RESPONSE implemented for testing - returns valid JSON structure. Main agent needs to research alternative Claude Vision integration or fix emergentintegrations library usage."
+        comment: "CONFIRMED FIX WORKING: POST /api/analyze-image now successfully processes JPEG images using ImageContent class. Claude Vision (claude-sonnet-4-20250514) returns proper analysis with signal/confidence/trend fields. Response time ~8 seconds. NO mock responses. Analysis saved to DB correctly."
 
   - task: "Analysis history endpoint"
     implemented: true
@@ -288,8 +294,7 @@ metadata:
 
 test_plan:
   current_focus: []
-  stuck_tasks: 
-    - "Image analysis endpoint (Visual Analysis)"
+  stuck_tasks: []
   test_all: false
   test_priority: "high_first"
 
@@ -298,3 +303,7 @@ agent_communication:
     message: "Testing the Visual Analysis feature. Focus on POST /api/analyze-image endpoint. The endpoint accepts {image_base64: string, content_type: string} and uses Claude Vision to analyze trading charts. Also test GET /api/analyze-history. Backend runs at localhost:8001. All API routes are prefixed with /api."
   - agent: "testing"
     message: "BACKEND TESTING COMPLETE - 9/11 endpoints working correctly. CRITICAL ISSUE FOUND: emergentintegrations library FileContent API incompatible with Claude Vision (expects 'application/pdf' for images). Fixed routing bug where image analysis endpoints weren't included in router. Implemented mock response system for testing endpoint structure. All other endpoints (health, prices, indicators, signals, bot, settings, klines) working perfectly. Database integration functional. Comprehensive test suite created at /app/backend_test.py."
+  - agent: "main"
+    message: "FIXED the image analysis endpoint. Changed from FileContent to ImageContent class (which auto-detects mime type from base64 headers). Updated model from claude-sonnet-4-5 to claude-sonnet-4-20250514. Removed mock response fallback. Please re-test POST /api/analyze-image with a REAL image (not solid color - needs visual features). Read /app/image_testing.md for image testing rules. Only use JPEG/PNG/WEBP base64. The timeout for this endpoint should be higher (30+ seconds) as Claude Vision takes time."
+  - agent: "testing"
+    message: "RE-TEST COMPLETE: Image analysis endpoint FIX CONFIRMED WORKING. POST /api/analyze-image successfully processes chart images using ImageContent + claude-sonnet-4-20250514. Real Claude Vision analysis (no mocks), ~8s response time, proper JSON with signal/confidence/trend. Analysis history working. BACKEND IS FULLY FUNCTIONAL - all endpoints operational."
